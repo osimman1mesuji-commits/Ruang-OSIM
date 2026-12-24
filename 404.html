@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Membuka Ruang OSIM…</title>
+  <style>
+    :root{color-scheme:light dark;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    body{min-height:100vh;margin:0;display:grid;place-items:center;background:#f3f8f6;color:#183b35}
+    main{max-width:28rem;margin:1.5rem;padding:2rem;border:1px solid #dce9e4;border-radius:1.25rem;background:#fff;box-shadow:0 18px 50px #183b3512;text-align:center}
+    h1{font-size:1.2rem;margin:.5rem 0}p{color:#60756f;line-height:1.6;margin:.5rem 0 0}
+    .mark{width:3.6rem;height:3.6rem;margin:auto;display:grid;place-items:center;border-radius:.9rem;background:#dff1e9}
+    .mark img{width:2.8rem;height:2.8rem;object-fit:contain}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark"><img id="brand-logo" src="assets/images/brand/logo.svg" alt="Logo OSIM"></div>
+    <h1>Membuka halaman Ruang OSIM…</h1>
+    <p>Alamat halaman sedang dipulihkan. Kamu akan diarahkan kembali ke aplikasi.</p>
+    <noscript>Aktifkan JavaScript, lalu buka halaman utama Ruang OSIM.</noscript>
+  </main>
+  <script>
+    (function () {
+      var path = window.location.pathname;
+      // File aset yang hilang harus tetap menjadi 404 normal, bukan diarahkan ke aplikasi.
+      if (/\/assets\//i.test(path) || /\.[a-z0-9]{2,8}$/i.test(path)) return;
+
+      // GitHub Pages project site memakai /NAMA_REPOSITORY sebagai base path.
+      // Jika kelak memakai user-site/custom domain, base path otomatis menjadi kosong.
+      var projectBase = '/OSIM_Workspace_Database';
+      var brandLogo = document.getElementById('brand-logo');
+      brandLogo.src = (path.indexOf(projectBase + '/') === 0 || path === projectBase)
+        ? projectBase + '/assets/images/brand/logo.svg'
+        : '/assets/images/brand/logo.svg';
+      var base = (path === projectBase || path.indexOf(projectBase + '/') === 0) ? projectBase : '';
+      var routePath = path.slice(base.length) || '/';
+      var params = new URLSearchParams(window.location.search);
+      params.set('__route', routePath.charAt(0) === '/' ? routePath : '/' + routePath);
+      var destination = base + '/?' + params.toString() + window.location.hash;
+      window.location.replace(destination);
+    })();
+  </script>
+</body>
+</html>
