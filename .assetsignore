@@ -1,0 +1,13 @@
+.git/
+.github/
+apps-script/
+cloudflare/
+database/
+docs/
+migration/
+pages/
+perangkat/
+tests/
+*.md
+**/*.md
+**/*.txt
