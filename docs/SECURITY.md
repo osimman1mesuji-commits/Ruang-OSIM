@@ -17,10 +17,11 @@ Dokumen ini menjelaskan kontrol yang dibuat pada backend baru. Keamanan belum di
 - Semua query database memakai prepared statement; ID dan isi record bukan bagian dari string SQL.
 - Bucket R2 hanya diakses melalui binding Worker; tidak ada public bucket URL pada frontend.
 - Akses API dibatasi ke origin yang tercantum pada `ALLOWED_ORIGINS`.
-- File upload dibatasi 4 MB per file; file diberi key acak dan metadata disimpan di `File_Registry`.
-- Upload foto asli dan thumbnail dibersihkan bila salah satu penyimpanan gagal.
+- File upload dibatasi 4 MB per file; backend memetakan pasangan modul/kolom yang diizinkan ke prefix R2 yang tetap, menggunakan ID file acak, dan menyimpan metadata serta checksum di `File_Registry`.
+- Foto asli dan thumbnail disimpan pada prefix terpisah; unggahan foto asli dan thumbnail dibersihkan bila salah satu penyimpanan gagal.
+- Lampiran surat, dokumen, laporan, bukti transaksi, dan tugas memiliki prefix R2 terpisah. Backend memeriksa permission modul sebelum unggah dan unduh.
 - Aktivitas utama dicatat ke `Activity_Log`.
-- Backup logis D1 disimpan di prefix `backups/` pada R2.
+- Backup logis D1 disimpan di `backups/database/YYYY/MM/` pada R2.
 
 ## Batasan yang perlu diketahui
 
@@ -30,7 +31,7 @@ Dokumen ini menjelaskan kontrol yang dibuat pada backend baru. Keamanan belum di
 - Worker tidak memakai Cloudflare Turnstile saat ini karena halaman frontend belum memiliki alur challenge. Jangan menganggap bot protection sudah aktif.
 - Pembatasan Ketua Sekbid bergantung pada relasi `sekbid_id`, `member_id`, dan `proker_id` dalam data. Data lama yang relasinya kosong perlu ditinjau.
 - Backup JSON D1 berada pada bucket R2 yang sama. Untuk perlindungan bencana, salin backup secara berkala ke lokasi terpisah yang dikelola organisasi.
-- File lama yang `drive_file_id`-nya masih berupa ID Google Drive belum tersedia dari Worker sampai file binernya dipindahkan ke R2 dan referensinya diperbarui.
+- File lama dengan `storage_provider=google_drive_legacy` dan `migration_status=pending` belum tersedia dari Worker sampai file binernya dipindahkan ke R2 dan `storage_key` diperbarui; ID lama di `drive_file_id` dipertahankan untuk rollback.
 - Pengujian lokal belum membuktikan performa, availability, atau keamanan deployment Cloudflare yang sebenarnya.
 
 ## Aturan operasional

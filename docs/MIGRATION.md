@@ -17,10 +17,20 @@
 - [ ] Jalankan D1 migrations remote.
 - [ ] Konversi XLSX ke JSON lalu SQL.
 - [ ] Tinjau dan impor SQL ke D1.
-- [ ] Migrasikan file biner ke R2 dan perbarui `File_Registry`.
+- [ ] Migrasikan file biner ke prefix R2 yang sesuai dan perbarui `storage_provider`, `storage_bucket`, `storage_key`, `checksum_sha256`, `migration_status`, serta `migrated_at` pada `File_Registry`.
+- [ ] Pertahankan `drive_file_id` lama sebagai referensi rollback sampai seluruh pengujian selesai.
 - [ ] Deploy Worker.
 - [ ] Buat bootstrap key dan aktifkan Super Admin.
 - [ ] Atur ulang password akun lain.
+
+## Peta folder penyimpanan
+
+- Foto profil: `profiles/original/` dan `profiles/thumbnails/`.
+- Surat, dokumen, laporan: `letters/`, `documents/`, `reports/`.
+- Bukti transaksi dan lampiran tugas: `finance/proofs/`, `tasks/attachments/`.
+- Backup database: `backups/database/YYYY/MM/`.
+
+Rincian key dan aturan akses ada di `migration/R2-FILES.md`. Bucket harus privat.
 
 ## Frontend
 

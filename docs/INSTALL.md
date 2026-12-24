@@ -85,7 +85,7 @@ Jika impor sudah pernah dijalankan, jangan jalankan ulang tanpa meninjau dampakn
 
 ## 4. Lampiran Google Drive
 
-Ekspor XLSX hanya memindahkan nilai dan ID referensi di spreadsheet. File biner foto, dokumen, bukti transaksi, serta lampiran yang masih berada di Google Drive **belum otomatis dipindahkan** ke R2.
+Ekspor XLSX hanya memindahkan nilai dan ID referensi di spreadsheet. File biner foto, dokumen, bukti transaksi, serta lampiran yang masih berada di Google Drive **belum otomatis dipindahkan** ke R2. Baris lama memakai `storage_provider=google_drive_legacy` dan `migration_status=pending`; object key dan checksum baru diisi setelah file benar-benar diunggah dan diverifikasi.
 
 Baca `../migration/R2-FILES.md`. Jangan cutover sebelum file penting dipindahkan atau diunggah ulang dan seluruh record menunjuk ke ID file baru. Worker sengaja menolak file lama dengan pesan yang jelas, bukan membuka Drive secara publik.
 

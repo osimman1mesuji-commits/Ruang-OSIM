@@ -399,7 +399,7 @@
     }
     const idKey=mod.id;
     const head='<th>No</th>'+columns.map(c=>`<th>${UI.esc(c[1])}</th>`).join('');
-    const body=rows.map((row,index)=>`<tr><td>${S.offset+index+1}</td>${columns.map(c=>`<td>${renderCell(entity,c[0],c[2]?(row.custom_fields||{})[c[0]]:row[c[0]],row)}</td>`).join('')}<td><div class="row-actions">${(row.file_id||row.proof_file_id||row.photo_file_id)?`<button class="row-action" title="Unduh lampiran" data-download="${UI.esc(row.file_id||row.proof_file_id||row.photo_file_id)}">${UI.icon('download')}</button>`:''}${can(entity,'edit')?`<button class="row-action" title="Edit" data-edit="${UI.esc(row[idKey])}">${UI.icon('edit')}</button>`:''}${can(entity,'archive')?`<button class="row-action" title="Arsipkan" data-archive="${UI.esc(row[idKey])}">${UI.icon('archive')}</button>`:''}</div></td></tr>`).join('');
+    const body=rows.map((row,index)=>`<tr><td>${S.offset+index+1}</td>${columns.map(c=>`<td>${renderCell(entity,c[0],c[2]?(row.custom_fields||{})[c[0]]:row[c[0]],row)}</td>`).join('')}<td><div class="row-actions">${(row.file_id||row.proof_file_id||row.photo_file_id||row.attachment_file_id)?`<button class="row-action" title="Unduh lampiran" data-download="${UI.esc(row.file_id||row.proof_file_id||row.photo_file_id||row.attachment_file_id)}">${UI.icon('download')}</button>`:''}${can(entity,'edit')?`<button class="row-action" title="Edit" data-edit="${UI.esc(row[idKey])}">${UI.icon('edit')}</button>`:''}${can(entity,'archive')?`<button class="row-action" title="Arsipkan" data-archive="${UI.esc(row[idKey])}">${UI.icon('archive')}</button>`:''}</div></td></tr>`).join('');
     card.innerHTML=`<div class="table-scroll"><table><thead><tr>${head}<th style="text-align:right">Aksi</th></tr></thead><tbody>${body}</tbody></table></div><div class="table-foot"><span>${rows.length} dari ${result.total||rows.length} data</span><div style="display:flex;gap:7px;align-items:center"><button class="button button-ghost" id="page-prev" ${S.offset===0?'disabled':''}>Sebelumnya</button><span>${Math.floor(S.offset/S.limit)+1}</span><button class="button button-ghost" id="page-next" ${(S.offset+S.limit)>=(result.total||0)?'disabled':''}>Berikutnya</button></div></div>`;
     $('#record-count').textContent=`${(result.total||0).toLocaleString('id-ID')} data`;
     $$('[data-edit]',card).forEach(b=>b.onclick=()=>openRecordModal(entity,rows.find(r=>String(r[idKey])===b.dataset.edit)));
@@ -464,7 +464,7 @@
       input.dataset.uploadStatus='pending';
       if(hint)hint.textContent=isMemberPhoto?'Membuat thumbnail dan mengunggah foto asli…':'Mengunggah file…';
       try{
-        const uploaded=await API.uploadFile(AUTH.token(),file,isMemberPhoto?{purpose:'member_photo',memberId:record?.member_id||''}:{});
+        const uploaded=await API.uploadFile(AUTH.token(),file,{entity,fieldKey:input.name,recordId:record?.[mod.id]||''});
         input.dataset.fileId=uploaded.file_id;
         if(isMemberPhoto)input.dataset.thumbnailFileId=uploaded.photo_thumbnail_file_id;
         input.dataset.uploadStatus='success';

@@ -107,7 +107,7 @@ test('unggahan foto biasa menyimpan base file dan thumbnail terkompresi', async 
   const harness = createApiHarness();
   const result = await harness.api.uploadFile('session', {
     name: 'portrait.png', type: 'image/png', size: 100, base64: 'ORIGINAL'
-  }, { purpose: 'member_photo', memberId: 'member-1' });
+  }, { entity: 'Members', fieldKey: 'photo_file_id', recordId: 'member-1' });
   assert.equal(result.file_id, 'original-id');
   assert.equal(harness.getPayload().base64, 'ORIGINAL');
   assert.equal(harness.getPayload().mime_type, 'image/png');
@@ -120,7 +120,7 @@ test('GIF asli tetap dikirim sebagai GIF sementara thumbnail berupa JPEG diam', 
   const harness = createApiHarness();
   await harness.api.uploadFile('session', {
     name: 'animated.gif', type: 'image/gif', size: 100, base64: 'GIFDATA'
-  }, { purpose: 'member_photo' });
+  }, { entity: 'Members', fieldKey: 'photo_file_id' });
   assert.equal(harness.getPayload().mime_type, 'image/gif');
   assert.equal(harness.getPayload().base64, 'GIFDATA');
   assert.equal(harness.getPayload().thumbnail_mime_type, 'image/jpeg');
@@ -131,7 +131,7 @@ test('unggahan ditolak jika pembuatan thumbnail gagal', async () => {
   await assert.rejects(
     harness.api.uploadFile('session', {
       name: 'portrait.png', type: 'image/png', size: 100, base64: 'ORIGINAL'
-    }, { purpose: 'member_photo' }),
+    }, { entity: 'Members', fieldKey: 'photo_file_id' }),
     /Thumbnail foto gagal dibuat/
   );
   assert.equal(harness.getPayload(), undefined);

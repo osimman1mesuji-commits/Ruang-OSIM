@@ -1,4 +1,5 @@
 import { SCHEMA, PRIMARY_KEYS, RESTRICTED_SYSTEM_ENTITIES } from './schema.js';
+import { buildStorageKey, buildDatabaseBackupKey } from './storage.js';
 
 const APP = Object.freeze({
   name: 'Ruang OSIM API',
@@ -62,6 +63,10 @@ function corsHeaders(request, env) {
 
 async function sha256Hex(value) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(value)));
+  return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function sha256BytesHex(value) {
+  const bytes = await crypto.subtle.digest('SHA-256', value);
   return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 function randomToken(bytes = 32) {
@@ -699,53 +704,69 @@ async function dashboardSummary(env, req) {
 
 async function uploadFile(env, req) {
   const session=await auth(env,req.token), user=session.user;
-  const memberPhoto=String(req.purpose||'')==='member_photo';
+  const contextEntity=String(req.context_entity||'');
+  const contextField=String(req.context_field||'');
   const contextId=String(req.context_record_id||'').trim();
-  if (memberPhoto) {
-    if (String(req.context_entity||'')!=='Members') throw new ApiError('Konteks unggahan foto pengurus tidak valid.');
-    if (contextId) {
-      await requirePermission(env,user,'Members','can_edit');
-      if (!await findById(env,'Members','member_id',contextId)) throw new ApiError('Data pengurus untuk foto tidak ditemukan.');
-    } else await requirePermission(env,user,'Members','can_add');
+  const uploadTargets={
+    'Members:photo_file_id':{category:'profile_photo',access:'member_photo'},
+    'Letters:file_id':{category:'letter',access:'private'},
+    'Documents:file_id':{category:'document',access:'private'},
+    'Reports:file_id':{category:'report',access:'private'},
+    'Transactions:proof_file_id':{category:'finance_proof',access:'private'},
+    'Tasks:attachment_file_id':{category:'task_attachment',access:'private'}
+  };
+  const target=uploadTargets[`${contextEntity}:${contextField}`];
+  if(!target) throw new ApiError('Tujuan unggahan tidak dikenal atau tidak diizinkan.',403);
+  let contextRecord=null;
+  if(contextId){
+    await requirePermission(env,user,contextEntity,'can_edit');
+    contextRecord=await findById(env,contextEntity,PRIMARY_KEYS[contextEntity],contextId);
+    if(!contextRecord) throw new ApiError('Data tujuan unggahan tidak ditemukan.',404);
+    await enforceSekbidScope(env,user,contextEntity,contextRecord);
   } else {
-    let allowed=false;
-    for (const m of ['Documents','Letters','Transactions','Reports','Members']) if (await can(env,user,m,'can_add')) { allowed=true; break; }
-    if (!allowed) throw new ApiError('Kamu tidak memiliki izin mengunggah file.',403);
+    await requirePermission(env,user,contextEntity,'can_add');
   }
-  const name=String(req.file_name||'file').replace(/[\\/\\\0]/g,'_').slice(0,180);
+  const memberPhoto=target.category==='profile_photo';
+  const originalName=String(req.file_name||'file').replace(/[\\/\0]/g,'_').slice(0,180);
   const mime=String(req.mime_type||'application/octet-stream').slice(0,120);
   const bytes=fromBase64(req.base64);
-  if (!bytes.length) throw new ApiError('Isi file kosong.');
-  if (bytes.length>APP.maxUploadBytes) throw new ApiError('Ukuran file maksimal 4 MB per unggahan.');
-  if (memberPhoto && !mime.toLowerCase().startsWith('image/')) throw new ApiError('Foto pengurus harus berupa file gambar.');
+  if(!bytes.length) throw new ApiError('Isi file kosong.');
+  if(bytes.length>APP.maxUploadBytes) throw new ApiError('Ukuran file maksimal 4 MB per unggahan.');
+  if(memberPhoto && !/^image\/(jpeg|png|webp|gif)$/i.test(mime)) throw new ApiError('Foto profil harus berupa JPG, PNG, WebP, atau GIF.');
   const now=nowIso();
-  const originals=[];
-  const uploadOne=async (buffer, fileName, contentType, access) => {
-    if (!buffer.length || buffer.length>APP.maxUploadBytes) throw new ApiError('Ukuran file tidak valid atau melebihi 4 MB.');
-    const fileId=uuid(), key=`${fileId}/${fileName}`;
+  const uploaded=[];
+  const uploadOne=async (buffer,fileName,contentType,category,access) => {
+    if(!buffer.length || buffer.length>APP.maxUploadBytes) throw new ApiError('Ukuran file tidak valid atau melebihi 4 MB.');
+    const fileId=uuid();
+    const key=buildStorageKey(category,fileId,fileName);
+    const checksum=await sha256BytesHex(buffer);
     await env.OSIM_FILES.put(key,buffer,{httpMetadata:{contentType}});
-    const record={file_id:fileId,file_name:fileName,mime_type:contentType,size_bytes:buffer.length,drive_file_id:`r2:${key}`,uploaded_by:user.user_id,uploaded_at:now,access_level:access,is_archived:'FALSE'};
+    const record={
+      file_id:fileId,file_name:fileName,mime_type:contentType,size_bytes:buffer.length,
+      drive_file_id:'',uploaded_by:user.user_id,uploaded_at:now,access_level:access,is_archived:'FALSE',
+      storage_provider:'r2',storage_bucket:'osim-workspace-files',storage_key:key,file_category:category,
+      checksum_sha256:checksum,migration_status:'uploaded',migrated_at:now
+    };
+    uploaded.push(record);
     await putRecord(env,'File_Registry',record);
-    originals.push(record);
     return record;
   };
-  let original;
   try {
-    original=await uploadOne(bytes,name,mime,memberPhoto?'member_photo':'private');
+    const original=await uploadOne(bytes,originalName,mime,target.category,target.access);
     let thumbnail=null;
-    if (memberPhoto) {
+    if(memberPhoto){
       const thumb=fromBase64(req.thumbnail_base64);
       const thumbMime=String(req.thumbnail_mime_type||'').toLowerCase();
-      if (thumbMime!=='image/jpeg') throw new ApiError('Thumbnail foto gagal dibuat. Pilih ulang foto untuk mencoba lagi.');
-      if (thumb.length>512*1024) throw new ApiError('Thumbnail foto belum cukup terkompresi; unggahan dibatalkan.');
-      thumbnail=await uploadOne(thumb,String(req.thumbnail_file_name||'foto-thumbnail.jpg').replace(/[\\/\\\0]/g,'_').slice(0,180),thumbMime,'member_photo');
+      if(thumbMime!=='image/jpeg') throw new ApiError('Thumbnail foto gagal dibuat. Pilih ulang foto untuk mencoba lagi.');
+      if(thumb.length>512*1024) throw new ApiError('Thumbnail foto belum cukup terkompresi; unggahan dibatalkan.');
+      thumbnail=await uploadOne(thumb,String(req.thumbnail_file_name||'foto-thumbnail.jpg').replace(/[\\/\0]/g,'_').slice(0,180),thumbMime,'profile_thumbnail','member_photo');
     }
-    await audit(env,user,'upload_file','File_Registry',original.file_id,`File diunggah: ${name}`);
-    return {file_id:original.file_id,file_name:name,mime_type:mime,size_bytes:bytes.length,...(memberPhoto?{photo_thumbnail_file_id:thumbnail.file_id}:{})};
-  } catch (error) {
-    for (const item of originals) {
-      try { await env.OSIM_FILES.delete(String(item.drive_file_id).replace(/^r2:/,'')); } catch {}
-      try { await env.DB.prepare('DELETE FROM osim_records WHERE entity=? AND record_id=?').bind('File_Registry',item.file_id).run(); } catch {}
+    await audit(env,user,'upload_file','File_Registry',original.file_id,`File diunggah ke R2 (${target.category}): ${originalName}`);
+    return {file_id:original.file_id,file_name:originalName,mime_type:mime,size_bytes:bytes.length,...(memberPhoto?{photo_thumbnail_file_id:thumbnail.file_id}:{})};
+  } catch(error) {
+    for(const item of uploaded){
+      try{await env.OSIM_FILES.delete(item.storage_key);}catch{}
+      try{await env.DB.prepare('DELETE FROM osim_records WHERE entity=? AND record_id=?').bind('File_Registry',item.file_id).run();}catch{}
     }
     throw error;
   }
@@ -754,11 +775,11 @@ async function downloadFile(env, req) {
   const session=await auth(env,req.token), user=session.user;
   const rec=await findById(env,'File_Registry','file_id',String(req.file_id||''));
   if (!rec || truth(rec.is_archived)) throw new ApiError('File tidak ditemukan.',404);
-  const [docs,letters,reports,transactions,members]=await Promise.all([
-    allRows(env,'Documents'),allRows(env,'Letters'),allRows(env,'Reports'),allRows(env,'Transactions'),allRows(env,'Members')
+  const [docs,letters,reports,transactions,members,tasks]=await Promise.all([
+    allRows(env,'Documents'),allRows(env,'Letters'),allRows(env,'Reports'),allRows(env,'Transactions'),allRows(env,'Members'),allRows(env,'Tasks')
   ]);
   const doc=docs.find(r=>r.file_id===rec.file_id), letter=letters.find(r=>r.file_id===rec.file_id), report=reports.find(r=>r.file_id===rec.file_id),
-    tx=transactions.find(r=>r.proof_file_id===rec.file_id), member=members.find(r=>r.photo_file_id===rec.file_id||r.photo_thumbnail_file_id===rec.file_id);
+    tx=transactions.find(r=>r.proof_file_id===rec.file_id), member=members.find(r=>r.photo_file_id===rec.file_id||r.photo_thumbnail_file_id===rec.file_id), task=tasks.find(r=>r.attachment_file_id===rec.file_id);
   const memberPhoto=!!member||String(rec.access_level||'').toLowerCase()==='member_photo';
   if (memberPhoto) { if (member) await enforceSekbidScope(env,user,'Members',member); await requirePermission(env,user,'Members','can_view'); }
   if (doc) {
@@ -770,9 +791,12 @@ async function downloadFile(env, req) {
   } else if (letter) { await enforceSekbidScope(env,user,'Letters',letter); await requirePermission(env,user,'Letters','can_view'); }
   else if (report) { await enforceSekbidScope(env,user,'Reports',report); await requirePermission(env,user,'Reports','can_view'); }
   else if (tx) { await enforceSekbidScope(env,user,'Transactions',tx); await requirePermission(env,user,'Transactions','can_view'); }
+  else if (task) { await enforceSekbidScope(env,user,'Tasks',task); await requirePermission(env,user,'Tasks','can_view'); }
   else if (!memberPhoto && user.role_id!=='super_admin' && rec.uploaded_by!==user.user_id) throw new ApiError('File ini hanya dapat diakses pengunggah dan Super Admin.',403);
-  const key=String(rec.drive_file_id||'').replace(/^r2:/,'');
-  if (!String(rec.drive_file_id||'').startsWith('r2:')) throw new ApiError('File lama masih tersimpan di Google Drive dan belum dipindahkan ke Cloudflare R2. Ikuti panduan migrasi lampiran.',409);
+  const legacyDriveRef=String(rec.drive_file_id||'');
+  const key=rec.storage_provider==='r2'&&rec.storage_key?String(rec.storage_key):legacyDriveRef.startsWith('r2:')?legacyDriveRef.slice(3):'';
+  if (!key) throw new ApiError('File lama masih tersimpan di Google Drive dan belum dipindahkan ke Cloudflare R2. Ikuti panduan migrasi lampiran.',409);
+  if (key.startsWith('/') || key.split('/').includes('..')) throw new ApiError('Lokasi penyimpanan file tidak valid.',500);
   const object=await env.OSIM_FILES.get(key);
   if (!object) throw new ApiError('Berkas tidak ditemukan di penyimpanan.',404);
   const bytes=new Uint8Array(await object.arrayBuffer());
@@ -784,7 +808,7 @@ async function backup(env, req) {
   if (session.user.role_id!=='super_admin') throw new ApiError('Hanya Super Admin yang dapat membuat backup.',403);
   const snapshot={format:'ruang-osim-d1-backup-v1',created_at:nowIso(),entities:{}};
   for (const entity of Object.keys(SCHEMA)) snapshot.entities[entity]=await allRows(env,entity);
-  const id=uuid(), fileName=`OSIM-Workspace-Backup-${new Date().toISOString().replace(/[:.]/g,'-')}.json`, key=`backups/${id}.json`;
+  const id=uuid(), created=new Date(), fileName=`OSIM-Workspace-Backup-${created.toISOString().replace(/[:.]/g,'-')}.json`, key=buildDatabaseBackupKey(created,id);
   const bytes=new TextEncoder().encode(JSON.stringify(snapshot));
   await env.OSIM_FILES.put(key,bytes,{httpMetadata:{contentType:'application/json'}});
   const record={backup_id:id,backup_type:'Cloudflare D1 JSON snapshot',file_id:key,created_by:session.user.user_id,created_at:nowIso(),status:'success',notes:'Salinan logis seluruh tabel OSIM; file biner R2 tetap berada di bucket.'};

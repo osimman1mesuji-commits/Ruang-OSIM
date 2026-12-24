@@ -1,6 +1,6 @@
 # Kamus database Ruang OSIM
 
-Workbook `OSIM_Workspace_Database_Template.xlsx` berisi tab kosong dengan header yang disamakan dengan `SCHEMA` di `apps-script/Code.gs`.
+Workbook `database/OSIM_Workspace_Database_Template.xlsx` berisi struktur tabel. Workbook aktif yang berisi data organisasi disimpan terpisah di perangkat pengelola dan tidak di-commit ke GitHub.
 
 ## Kelompok tab
 
@@ -33,7 +33,7 @@ Workbook `OSIM_Workspace_Database_Template.xlsx` berisi tab kosong dengan header
 - `Documents.file_id`, `Letters.file_id`, dan `Reports.file_id` → `File_Registry.file_id`
 - `Users.member_id` → `Members.member_id`; `Users.role_id` → `Roles.role_id`
 
-## Aturan penting
+## Aturan data umum
 
 1. Gunakan ID unik yang dibuat backend, jangan memakai nomor baris sebagai identitas.
 2. Data periode lama jangan dihapus; gunakan status arsip.
@@ -42,10 +42,24 @@ Workbook `OSIM_Workspace_Database_Template.xlsx` berisi tab kosong dengan header
 5. Kolom `is_archived` dikelola backend. Jangan mengubahnya secara manual untuk data aktif.
 6. `Users.password_hash` dan `Users.password_salt` hanya dikelola backend dan tidak boleh diisi manual.
 7. `Activity_Log` bersifat append-only dari backend.
-8. Pada backend Cloudflare, biner file disimpan privat di R2; `File_Registry` menyimpan metadata dan object key pada `drive_file_id` dengan awalan `r2:`. Record legacy yang masih berisi ID Google Drive perlu dimigrasikan terpisah.
 
-Kolom `photo_thumbnail_file_id` ditambahkan di ujung tab `Members` oleh migrasi aman `migrateMemberPhotoThumbnails()`. Foto asli berada di folder aplikasi; thumbnail privat berada di subfolder `Thumbnails`.
-Nilai `File_Registry.access_level` untuk kedua file foto adalah `member_photo`, sehingga API selalu memeriksa izin `Members.can_view`, termasuk ketika foto sudah tidak lagi terhubung ke baris anggota.
+## File_Registry dan Cloudflare R2
+
+Kolom lama tetap dipertahankan agar hubungan file dalam data OSIM tidak berubah:
+
+- `file_id`: ID tetap yang direferensikan tabel lain.
+- `drive_file_id`: ID Google Drive lama saja, untuk migrasi/rollback. Jangan mengisinya dengan object key R2.
+- `storage_provider`: penyedia aktual (`r2` atau `google_drive_legacy`).
+- `storage_bucket`: nama bucket R2 (`osim-workspace-files`).
+- `storage_key`: lokasi object lengkap di R2.
+- `file_category`: `profile_photo`, `profile_thumbnail`, `letter`, `document`, `report`, `finance_proof`, atau `task_attachment`.
+- `checksum_sha256`: checksum file untuk verifikasi integritas.
+- `migration_status`: status pemindahan (`pending`, `uploaded`, `verified`, `error`, `not_required`).
+- `migrated_at`: waktu pemindahan/verifikasi selesai.
+
+Prefix folder R2 mengikuti `migration/R2-FILES.md`: `profiles/original/`, `profiles/thumbnails/`, `letters/`, `documents/`, `reports/`, `finance/proofs/`, `tasks/attachments/`, serta `backups/database/YYYY/MM/`. Bucket harus privat; file disajikan melalui Worker setelah pemeriksaan role/permission. Folder di R2 adalah prefix object key, bukan folder fisik.
+
+Dua referensi Google Drive yang masih tercatat pada workbook aktif sengaja tetap berstatus `google_drive_legacy` / `pending` sampai file binernya benar-benar disalin dan diverifikasi di R2. Mengubah workbook tidak memindahkan foto atau dokumen.
 
 ## Field Manager
 
@@ -59,4 +73,4 @@ Nilai `File_Registry.access_level` untuk kedua file foto adalah `member_photo`, 
 - `required`: `TRUE` atau `FALSE`.
 - `is_visible`: `TRUE` atau `FALSE`.
 
-`Field_Values` menyimpan isi kolom tambahan per record. Jangan mengganti `field_key` setelah kolom digunakan karena nilai lama mengacu pada key tersebut.
+`Field_Values` menyimpan isi kolom tambahan per record. Jangan mengganti `field_key` setelah dipakai karena nilai lama mengacu pada key tersebut.

@@ -1,21 +1,17 @@
 # Hasil pemeriksaan paket Cloudflare
 
-## Uji yang telah dijalankan pada paket lokal
+## Pemeriksaan lokal yang telah dijalankan
 
-- 13 tes frontend dan backend legacy lulus (`node --test tests/*.test.cjs`).
-- 3 tes Worker lulus (`node --test cloudflare/tests/*.test.mjs`): health endpoint, penolakan origin asing, dan preflight CORS.
-- Sintaks JavaScript lolos `node --check` untuk Worker dan file frontend yang disesuaikan.
-- Skema SQL D1 berhasil dieksekusi pada SQLite lokal untuk memeriksa sintaks tabel dan indeks.
-- Konversi XLSX dan pembuat SQL migrasi diperiksa terhadap struktur template database.
+- **20/20 pengujian Node.js lulus** untuk frontend, endpoint Worker, perilaku foto legacy, dan helper jalur penyimpanan R2.
+- Pemeriksaan sintaks JavaScript lolos dengan `node --check` untuk `cloudflare/src/index.js`, `cloudflare/src/storage.js`, `assets/js/api.js`, dan `assets/js/app.js`.
+- Skema SQL D1 diperiksa terpisah dengan SQLite lokal.
+- Workbook aktif dan template diperiksa: `File_Registry` sudah memiliki metadata storage R2, sheet `Storage_Map` tersedia, dan tidak ditemukan formula error pada workbook aktif.
 
-## Yang belum diuji
+## Batas pemeriksaan
 
-- Deployment Worker ke akun Cloudflare organisasi.
-- Koneksi Worker ke D1 remote dan bucket R2 remote.
-- Login PBKDF2 dengan akun produksi, bootstrap, reset password, dan masa sesi.
-- Semua operasi CRUD terhadap data live.
-- Migrasi file biner Google Drive ke R2.
-- Uji beban multi-pengguna dan pengukuran latency P50/P95 pada perangkat/jaringan nyata.
-- Pemulihan backup dari situasi kegagalan.
+- Pengujian lokal belum terhubung ke akun Cloudflare organisasi.
+- Deployment Worker, binding D1/R2 remote, dan pengaturan origin belum diuji.
+- Isi file Google Drive lama belum dipindahkan; dua referensi lama pada workbook masih berstatus `google_drive_legacy` / `pending`.
+- Login dan CRUD terhadap data produksi, pengujian seluruh role, uji beban, latency P50/P95, serta pemulihan backup belum dijalankan.
 
-Karena itu paket ini belum boleh disebut siap produksi sampai seluruh uji integrasi dan checklist cutover pada `INSTALL.md` selesai.
+Karena itu paket ini merupakan patch kode dan struktur data yang disiapkan untuk migrasi, bukan bukti bahwa layanan sudah deploy atau sudah siap produksi. Ikuti checklist `docs/MIGRATION.md` dan `docs/INSTALL.md` sebelum cutover.

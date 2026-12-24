@@ -181,19 +181,19 @@
     changePassword: (token, old_password, new_password) => mutate('changePassword', { token, old_password, new_password }),
     backup: token => request('backup', { token }),
     uploadFile: async (token, file, options = {}) => {
-      const memberPhoto = options.purpose === 'member_photo';
+      const memberPhoto = options.entity === 'Members' && options.fieldKey === 'photo_file_id';
       const base64 = await readFile(file);
       const payload = {
         token,
         file_name: file.name,
         mime_type: file.type || 'application/octet-stream',
-        base64
+        base64,
+        context_entity: options.entity || '',
+        context_field: options.fieldKey || '',
+        context_record_id: options.recordId || ''
       };
       if (memberPhoto) {
         const thumbnail = await makePhotoThumbnail(file);
-        payload.purpose = 'member_photo';
-        payload.context_entity = 'Members';
-        payload.context_record_id = options.memberId || '';
         payload.thumbnail_file_name = `${file.name.replace(/\.[^.]+$/, '')}-thumbnail.jpg`;
         payload.thumbnail_mime_type = thumbnail.type;
         payload.thumbnail_base64 = await readFile(thumbnail);

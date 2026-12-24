@@ -376,7 +376,14 @@ export const SCHEMA = Object.freeze({
     "uploaded_by",
     "uploaded_at",
     "access_level",
-    "is_archived"
+    "is_archived",
+    "storage_provider",
+    "storage_bucket",
+    "storage_key",
+    "file_category",
+    "checksum_sha256",
+    "migration_status",
+    "migrated_at"
   ],
   "Activity_Log": [
     "log_id",

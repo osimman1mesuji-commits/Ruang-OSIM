@@ -22,7 +22,7 @@ Website ini tidak lagi menggunakan Google Apps Script sebagai backend aktif sete
 | `perangkat/` | **Komputer pengelola** | Skrip konversi ekspor XLSX, pembuat SQL impor, serta pembuat kunci bootstrap. |
 | `migration/` | **Komputer pengelola, sementara** | File ekspor dan SQL migrasi. File data diabaikan Git dan tidak boleh diunggah ke repository. |
 | `apps-script/` | **Arsip legacy saja** | Backend lama dipertahankan utuh untuk rollback/pembanding. Tidak digunakan setelah cutover. |
-| `database/` | **Arsip/template** | Template XLSX asli dipertahankan. Ekspor database aktif harus disimpan dengan nama terpisah dan tidak di-commit. |
+| `database/` | **Arsip/template** | Template XLSX diperbarui dengan kolom metadata R2 dan sheet `Storage_Map`. Workbook aktif harus disimpan terpisah dan tidak di-commit. |
 | `docs/` | GitHub | Panduan pemasangan, keamanan, migrasi, dan kamus data. |
 
 ## Modul yang dipertahankan
@@ -42,6 +42,10 @@ Sebelum dipakai untuk data resmi:
 3. Migrasikan file biner Google Drive ke R2 atau perbarui referensi file dengan unggahan ulang.
 4. Jalankan tes login, hak akses, CRUD, lampiran, backup, dan akses lintas role.
 5. Baru setelah semua pemeriksaan lolos, ubah frontend publik ke URL Worker dan hentikan backend lama.
+
+## Folder penyimpanan file
+
+File foto, surat, dokumen, laporan, bukti transaksi, dan lampiran tugas disimpan di prefix terpisah pada bucket privat R2. Daftar lengkap prefix, relasi kolom, dan alur migrasi file lama ada di `migration/R2-FILES.md` serta sheet `Storage_Map` pada workbook. Jangan mengaktifkan public access pada bucket.
 
 ## Smart Cache yang dipertahankan
 
