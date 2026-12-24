@@ -1,19 +1,18 @@
-name = "osim-workspace-api"
+
+name = "ruang-osim-api"
 main = "src/index.js"
 compatibility_date = "2026-12-24"
 workers_dev = true
 
 [vars]
-# Ganti dengan origin GitHub Pages yang benar, misalnya:
-# ALLOWED_ORIGINS = "https://USERNAME.github.io"
-ALLOWED_ORIGINS = "https://USERNAME.github.io"
+ALLOWED_ORIGINS = "https://ruang-osim.osim-man1mesuji.workers.dev"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "osim-workspace"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_name = "ruang-osim"
+database_id = "8305f406-95af-4c2e-a5cd-e492f4bb2555"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "OSIM_FILES"
-bucket_name = "osim-workspace-files"
+bucket_name = "ruang-osim-files"
